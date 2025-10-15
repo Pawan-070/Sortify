@@ -11,7 +11,7 @@ export default function Header() {
               <Leaf className="w-5 h-5 text-primary-foreground" />
             </div>
             <h1 className="text-xl font-display font-bold" data-testid="text-app-title">
-              EcoSort
+              WasteSeg
             </h1>
           </div>
           <ThemeToggle />
