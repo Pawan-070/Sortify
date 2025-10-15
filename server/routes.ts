@@ -27,13 +27,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 - "wet": Biodegradable organic waste (vegetable peels, fruit peels, food scraps, leftover food, garden waste)
 - "recyclable": Items that can be processed and reused (plastic bottles, glass bottles, metal cans, paper, cardboard, clean plastic containers)
 
-Provide your response in this exact JSON format:
-{
-  "category": "dry" | "wet" | "recyclable",
-  "itemName": "specific name of the item",
-  "confidence": 0.0-1.0,
-  "description": "brief description of the item and why it belongs to this category"
-}`,
+Respond with a JSON object with these fields:
+- category: must be exactly "dry", "wet", or "recyclable"
+- itemName: specific name of the item (e.g., "Potato Peel", "Plastic Bottle")
+- confidence: number between 0.0 and 1.0
+- description: brief description of the item and why it belongs to this category`,
           },
           {
             role: "user",
@@ -46,12 +44,13 @@ Provide your response in this exact JSON format:
               },
               {
                 type: "text",
-                text: "What type of waste is this? Classify it as dry, wet, or recyclable.",
+                text: "What type of waste is this? Classify it as dry, wet, or recyclable and respond with JSON only.",
               },
             ],
           },
         ],
         max_tokens: 300,
+        response_format: { type: "json_object" },
       });
 
       const content = response.choices[0]?.message?.content;
@@ -59,7 +58,21 @@ Provide your response in this exact JSON format:
         throw new Error("No response from AI");
       }
 
-      const result = JSON.parse(content);
+      let result;
+      try {
+        result = JSON.parse(content);
+      } catch (parseError) {
+        console.error("Failed to parse AI response:", content);
+        throw new Error("AI returned invalid JSON response");
+      }
+
+      if (!result.category || !result.itemName || typeof result.confidence !== 'number') {
+        throw new Error("AI response missing required fields");
+      }
+
+      if (!['dry', 'wet', 'recyclable'].includes(result.category)) {
+        throw new Error(`Invalid category: ${result.category}`);
+      }
       
       const scanData = insertWasteScanSchema.parse({
         category: result.category,
