@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import CameraScanner from "@/components/CameraScanner";
 import ClassificationResult from "@/components/ClassificationResult";
 import EducationalPanel from "@/components/EducationalPanel";
@@ -7,6 +9,7 @@ import StatsCard from "@/components/StatsCard";
 import Header from "@/components/Header";
 import { Scan, Recycle, TrendingUp } from "lucide-react";
 import { WasteCategory } from "@/components/ClassificationResult";
+import { useToast } from "@/hooks/use-toast";
 
 interface ScanResult {
   id: string;
@@ -15,86 +18,43 @@ interface ScanResult {
   confidence: number;
   description: string;
   imageUrl: string;
-  timestamp: Date;
+  timestamp: string | Date;
 }
 
 export default function Home() {
   const [currentResult, setCurrentResult] = useState<ScanResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  
-  // todo: remove mock functionality
-  const [scanHistory, setScanHistory] = useState<ScanResult[]>([
-    {
-      id: "1",
-      category: "recyclable",
-      itemName: "Plastic Bottle",
-      confidence: 0.95,
-      description: "Clear plastic bottle suitable for recycling",
-      imageUrl: "https://images.unsplash.com/photo-1602143407151-7111542de6e8?w=200&h=200&fit=crop",
-      timestamp: new Date(Date.now() - 1000 * 60 * 5),
-    },
-    {
-      id: "2",
-      category: "wet",
-      itemName: "Banana Peel",
-      confidence: 0.88,
-      description: "Organic food waste for composting",
-      imageUrl: "https://images.unsplash.com/photo-1619546952812-adce96b07c9e?w=200&h=200&fit=crop",
-      timestamp: new Date(Date.now() - 1000 * 60 * 30),
-    },
-    {
-      id: "3",
-      category: "dry",
-      itemName: "Plastic Wrapper",
-      confidence: 0.92,
-      description: "Non-recyclable plastic packaging",
-      imageUrl: "https://images.unsplash.com/photo-1591361795243-0c0e32e66e88?w=200&h=200&fit=crop",
-      timestamp: new Date(Date.now() - 1000 * 60 * 60 * 2),
-    },
-  ]);
+  const { toast } = useToast();
+
+  const { data: scanHistory = [] } = useQuery<ScanResult[]>({
+    queryKey: ["/api/scans"],
+  });
 
   const handleCapture = async (imageData: string) => {
     setIsAnalyzing(true);
     setCurrentResult(null);
 
-    // todo: remove mock functionality - Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-
-    // todo: remove mock functionality - Mock classification result
-    const mockResults: ScanResult[] = [
-      {
-        id: Date.now().toString(),
-        category: "recyclable",
-        itemName: "Plastic Bottle",
-        confidence: 0.95,
-        description: "Clear plastic bottle suitable for recycling",
-        imageUrl: imageData,
-        timestamp: new Date(),
-      },
-      {
-        id: Date.now().toString(),
-        category: "wet",
-        itemName: "Food Waste",
-        confidence: 0.89,
-        description: "Organic material suitable for composting",
-        imageUrl: imageData,
-        timestamp: new Date(),
-      },
-      {
-        id: Date.now().toString(),
-        category: "dry",
-        itemName: "Plastic Wrapper",
-        confidence: 0.92,
-        description: "Non-recyclable plastic packaging",
-        imageUrl: imageData,
-        timestamp: new Date(),
-      },
-    ];
-
-    const randomResult = mockResults[Math.floor(Math.random() * mockResults.length)];
-    setCurrentResult(randomResult);
-    setScanHistory((prev) => [randomResult, ...prev]);
-    setIsAnalyzing(false);
+    try {
+      const response = await apiRequest("POST", "/api/classify-waste", { imageData });
+      const result = await response.json() as ScanResult;
+      
+      setCurrentResult(result);
+      queryClient.invalidateQueries({ queryKey: ["/api/scans"] });
+      
+      toast({
+        title: "Classification Complete",
+        description: `Identified as ${result.itemName}`,
+      });
+    } catch (error) {
+      console.error("Classification failed:", error);
+      toast({
+        title: "Classification Failed",
+        description: "Unable to analyze the image. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
 
   const totalScans = scanHistory.length;
@@ -168,7 +128,7 @@ export default function Home() {
                     category={scan.category}
                     itemName={scan.itemName}
                     imageUrl={scan.imageUrl}
-                    timestamp={scan.timestamp}
+                    timestamp={new Date(scan.timestamp)}
                   />
                 ))}
               </div>
