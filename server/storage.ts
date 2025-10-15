@@ -1,37 +1,33 @@
-import { type User, type InsertUser } from "@shared/schema";
+import { type WasteScan, type InsertWasteScan } from "@shared/schema";
 import { randomUUID } from "crypto";
 
-// modify the interface with any CRUD methods
-// you might need
-
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  createWasteScan(scan: InsertWasteScan): Promise<WasteScan>;
+  getRecentScans(limit?: number): Promise<WasteScan[]>;
 }
 
 export class MemStorage implements IStorage {
-  private users: Map<string, User>;
+  private scans: Map<string, WasteScan>;
 
   constructor() {
-    this.users = new Map();
+    this.scans = new Map();
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
-  }
-
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
+  async createWasteScan(insertScan: InsertWasteScan): Promise<WasteScan> {
     const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+    const scan: WasteScan = {
+      ...insertScan,
+      id,
+      timestamp: new Date(),
+    };
+    this.scans.set(id, scan);
+    return scan;
+  }
+
+  async getRecentScans(limit: number = 10): Promise<WasteScan[]> {
+    return Array.from(this.scans.values())
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
+      .slice(0, limit);
   }
 }
 
